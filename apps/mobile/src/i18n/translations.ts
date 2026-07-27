@@ -272,6 +272,12 @@ const en = {
   'chakra.readingUnavailableOffline': 'Your chakra reading needs an internet connection.',
   'chakra.readingError': "Couldn't load your chakra reading. Please try again.",
   'chakra.readingRowUnavailable': 'Connect to the internet to see this reading.',
+
+  'update.title': 'New version available',
+  'update.message':
+    'A new version of AstroCalc is available. Download it now to get the latest updates.',
+  'update.later': 'Later',
+  'update.download': 'Download',
 } as const;
 
 const az: Record<keyof typeof en, string> = {
@@ -540,6 +546,12 @@ const az: Record<keyof typeof en, string> = {
   'chakra.readingUnavailableOffline': 'Çakra şərhiniz üçün internet bağlantısı lazımdır.',
   'chakra.readingError': 'Çakra şərhiniz yüklənmədi. Yenidən cəhd edin.',
   'chakra.readingRowUnavailable': 'Bu açıqlamanı görmək üçün internetə qoşulun.',
+
+  'update.title': 'Yeni versiya mövcuddur',
+  'update.message':
+    'AstroCalc-ın yeni versiyası mövcuddur. Ən son yeniləmələri əldə etmək üçün indi yükləyin.',
+  'update.later': 'Sonra',
+  'update.download': 'Yüklə',
 };
 
 export type TranslationKey = keyof typeof en;
