@@ -15,12 +15,17 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   userInterfaceStyle: 'dark',
   newArchEnabled: true,
+  icon: './assets/images/icon.png',
   ios: {
     bundleIdentifier: 'com.astrocalc.app',
     supportsTablet: true,
   },
   android: {
     package: 'com.astrocalc.app',
+    adaptiveIcon: {
+      foregroundImage: './assets/images/icon.png',
+      backgroundColor: '#000000',
+    },
   },
   plugins: [
     'expo-router',

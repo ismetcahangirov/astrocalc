@@ -1,0 +1,89 @@
+name: Mobile Release (APK)
+
+# Builds a signed release APK (expo prebuild + Gradle, no EAS Build quota
+# spent) and publishes it to GitHub Releases whenever apps/mobile changes on
+# main. The in-app UpdateModal (#113) polls this repo's "latest release" via
+# the GitHub API and compares its tag against the installed app's version, so
+# bump `version` in apps/mobile/app.config.ts whenever you want existing
+# installs to be notified — pushing without a version bump just overwrites
+# the current release's APK in place.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'package-lock.json'
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build & publish signed APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle with caching
+        uses: gradle/actions/setup-gradle@v4
+
+      - run: npm ci
+
+      - name: Read app version
+        id: version
+        working-directory: apps/mobile
+        run: |
+          VERSION=$(npx expo config --json | node -e "
+            let d='';
+            process.stdin.on('data', c => d += c);
+            process.stdin.on('end', () => console.log(JSON.parse(d).version));
+          ")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Prebuild Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Decode signing keystore
+        run: echo "${{ secrets.MOBILE_ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
+
+      - name: Assemble release APK
+        working-directory: apps/mobile/android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.MOBILE_ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MOBILE_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MOBILE_ANDROID_KEY_PASSWORD }}
+        run: |
+          # Skip Android lint — not needed for an APK and can fail the release build.
+          ./gradlew :app:assembleRelease \
+            -x lintVitalRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.keystore" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${{ steps.version.outputs.version }}"
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk AstroCalc.apk
+          gh release create "$TAG" AstroCalc.apk \
+            --title "AstroCalc $TAG" \
+            --notes "Automated APK build from ${{ github.sha }}" \
+          || gh release upload "$TAG" AstroCalc.apk --clobber
