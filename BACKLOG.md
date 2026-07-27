@@ -4,6 +4,23 @@ Reverse-chronological log of completed work on AstroCalc. Add an entry here
 whenever a task is finished (merged or ready for review) — what was done,
 and the related issue/PR numbers.
 
+## 2026-07-27
+
+- App icon, GitHub Releases APK pipeline, and in-app update-check modal —
+  mobile (#113, PR #114). Replaced the placeholder Expo icon with the
+  AstroCalc logo (cropped to a clean square, no stray transparent margins),
+  wired into `app.config.ts` as both `icon` and the Android
+  `adaptiveIcon.foregroundImage`. Added `.github/workflows/mobile-release.yml`:
+  on push to `main` touching `apps/mobile/**`, builds a signed release APK
+  (`expo prebuild` + Gradle, no EAS Build quota spent) and publishes/upserts
+  it to a GitHub Release tagged `v<app.config.ts version>` — modeled on the
+  xeco-platform/mobile release pattern, but the in-app check talks to the
+  GitHub Releases API directly rather than EAS Update/OTA, since this app's
+  only distribution channel is a sideloaded APK. `UpdateModal`, mounted in
+  the root layout, polls that API on launch and foreground-resume and
+  prompts the user to download a newer APK when one exists. A new Android
+  release keystore was generated and its secrets added to the repo.
+
 ## 2026-07-22
 
 - Home button on every screen + consistent chart/numbers/matrix/chakra links
