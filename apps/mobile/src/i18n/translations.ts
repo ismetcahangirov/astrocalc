@@ -274,7 +274,8 @@ const en = {
   'chakra.readingRowUnavailable': 'Connect to the internet to see this reading.',
 
   'update.title': 'New version available',
-  'update.message': 'A new version of AstroCalc is available. Download it now to get the latest updates.',
+  'update.message':
+    'A new version of AstroCalc is available. Download it now to get the latest updates.',
   'update.later': 'Later',
   'update.download': 'Download',
 } as const;
