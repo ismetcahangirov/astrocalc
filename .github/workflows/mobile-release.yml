@@ -70,7 +70,13 @@ jobs:
           KEY_PASSWORD: ${{ secrets.MOBILE_ANDROID_KEY_PASSWORD }}
         run: |
           # Skip Android lint — not needed for an APK and can fail the release build.
-          ./gradlew :app:assembleRelease \
+          # --no-configure-on-demand: with configure-on-demand (the RN/Expo
+          # template default), Gradle can invoke :app's CMake configure task
+          # before sibling autolinked native modules (datetimepicker,
+          # google-signin, webview) have generated their New Architecture
+          # codegen JNI sources, failing with "add_subdirectory given source
+          # ... which is not an existing directory".
+          ./gradlew :app:assembleRelease --no-configure-on-demand \
             -x lintVitalRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease \
             -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.keystore" \
             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
