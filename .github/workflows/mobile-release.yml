@@ -44,6 +44,9 @@ jobs:
 
       - run: npm ci
 
+      - name: Build calc-engine
+        run: npm run build -w packages/calc-engine
+
       - name: Read app version
         id: version
         working-directory: apps/mobile
