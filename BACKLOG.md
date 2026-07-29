@@ -6,6 +6,17 @@ and the related issue/PR numbers.
 
 ## 2026-07-29
 
+- Keep-alive handed to UptimeRobot — infra (#131, PR #132). The `*/10` cron
+  added in #124 ran **zero** times in its first 90 minutes on the default
+  branch; dispatched by hand the same job succeeds, so GitHub simply throttles
+  short-interval schedules. #124 flagged that as a risk — this records it as a
+  measurement. An UptimeRobot monitor now pings `/health` every 5 minutes and
+  alerts on real outages; the workflow keeps `workflow_dispatch` and loses the
+  schedule, renamed `backend-wakeup.yml` so it stops claiming to be a mechanism
+  it isn't. The monitor's first check produced a 502 incident, which turned out
+  to be the cold start itself: a request to a spun-down instance measured
+  **52.4s** (0.12s warm), and Render answers 502 for that whole window instead
+  of holding the connection.
 - Build fix moved from Render's config into the repo — infra (#129, PR #130).
   #128's `npm ci --include=dev` was verified on Linux and still didn't reach
   Render: a blueprint's build command is only a starting point, copied onto the
