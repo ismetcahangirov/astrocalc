@@ -6,6 +6,16 @@ and the related issue/PR numbers.
 
 ## 2026-07-29
 
+- Build fix moved from Render's config into the repo — infra (#129, PR #130).
+  #128's `npm ci --include=dev` was verified on Linux and still didn't reach
+  Render: a blueprint's build command is only a starting point, copied onto the
+  service at creation, and the service keeps serving that stored copy — so
+  editing `render.yaml` changed nothing until the blueprint was re-synced, and
+  deploys kept running the old command. Fixed at the layer that travels with
+  the commit: a repo-root `.npmrc` with `include=dev`. Also inverted what CI
+  proves — the render-build job now uses a *plain* `npm ci` under
+  `NODE_ENV=production`, the weakest case, so passing means any build command
+  works rather than only the one we already believed correct.
 - First Render deploy failed to build — infra (#127, PR #128). Two causes, one
   symptom. `NODE_ENV=production` (set on the service) makes npm omit
   devDependencies, and the build genuinely needs some: `typescript` itself, and

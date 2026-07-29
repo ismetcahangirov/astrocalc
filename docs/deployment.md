@@ -67,16 +67,34 @@ boot naming exactly what it fell back to.
 | Async GDPR export       | `QSTASH_TOKEN`, `DATA_EXPORT_WORKER_TOKEN`                 | Export runs inline, no retries   |
 | Export bundle storage   | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_ENDPOINT` | In-memory; bundles do not survive a restart |
 
-### Why the build command says `--include=dev`
+### devDependencies and `NODE_ENV=production`
 
 `NODE_ENV=production` is set on the service, and npm reads that as "omit
 devDependencies" — which drops `typescript` and `@types/luxon`. Both are needed
 to *build*: luxon's types are used by `src/houses.ts` and `src/timezone.ts`, not
-only by tests. Without the flag the build fails with `TS7016` / `TS2307` before
-anything is deployed.
+only by tests. Without them the build fails with `TS7016` before anything is
+deployed.
 
-`.github/workflows/backend-ci.yml` runs this exact command under the same
-`NODE_ENV`, so a break shows up in a pull request rather than on Render.
+Two things guard this, and the second is the one that actually holds:
+
+- `render.yaml`'s build command says `npm ci --include=dev`.
+- The repo-root `.npmrc` sets `include=dev`.
+
+The blueprint's build command is only a starting point — Render copies it onto
+the service at creation and then serves that stored copy, so editing
+`render.yaml` alone does not change what a deploy runs until the blueprint is
+re-synced. The `.npmrc` travels with the commit and needs no sync.
+
+`.github/workflows/backend-ci.yml` therefore builds with a *plain* `npm ci`
+under `NODE_ENV=production` — the weakest case. If that passes, any build
+command works.
+
+### Changing the build command or environment
+
+`render.yaml` edits do not reach a running service on their own. Re-sync the
+blueprint (Dashboard → Blueprints → the instance) to push them, or set the
+value directly on the service under Settings. Deploying a new commit — manually
+or on push — reuses the service's stored settings.
 
 ### Database migrations
 
