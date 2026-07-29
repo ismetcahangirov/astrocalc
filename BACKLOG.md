@@ -22,7 +22,7 @@ and the related issue/PR numbers.
   which the Android OAuth client must be registered with and which differs
   from the debug fingerprint used locally.
 - Backend deployed to Render — infra (#123, PR #124). Added a `render.yaml`
-  blueprint (Node 20, Frankfurt, free plan, `/health` health check) plus
+  blueprint (Node 20, Virginia, free plan, `/health` health check) plus
   `docs/deployment.md` covering both deploy paths end to end. The backend
   needed no code changes to be hostable: `createApp(env)` is a clean export,
   all state is external (Neon + Upstash), and nothing reads from disk relative

@@ -14,9 +14,13 @@ services:
     name: astrocalc-api
     runtime: node
     plan: free
-    # Closest Render region to the app's users. The Neon database should sit in
-    # the same region — every request makes several round trips to it.
-    region: frankfurt
+    # Co-located with the Neon database (us-east-1), not with the app's users.
+    # A request pays the user-to-server hop once but makes several database
+    # round trips, so splitting these two across an ocean costs far more than
+    # the extra distance to the user does. Render cannot change a service's
+    # region after creation — moving Neon closer to the users means recreating
+    # this service too.
+    region: virginia
     branch: main
     # The backend imports @astrocalc/calc-engine by its package `main`
     # (dist/index.js), so the workspace must be compiled first — an unbuilt

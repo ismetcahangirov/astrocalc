@@ -26,6 +26,12 @@ else — no volumes, no sticky sessions.
 
 1. Render Dashboard → **Blueprints** → **New Blueprint Instance** → point it at
    this repo. Render reads `render.yaml`.
+
+   Check `region` before applying — Render cannot change it afterwards, only
+   recreate the service. It is set to Virginia to sit alongside the Neon
+   database in `us-east-1`; if the database ever moves, this has to move with
+   it, because a request makes several database round trips but only one hop
+   to the user.
 2. Fill in the values it prompts for (the `sync: false` keys):
 
    | Key                       | Where it comes from                                        |
