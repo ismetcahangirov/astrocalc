@@ -1,0 +1,53 @@
+name: Backend keep-alive
+
+# Render's free web service spins down after 15 minutes without inbound
+# traffic, and the next request then waits ~50s for a cold start. Render's own
+# health checks do not count as inbound traffic — only real requests do — so
+# something external has to knock.
+#
+# Caveats worth knowing before relying on this:
+#   * GitHub delays scheduled workflows under load, sometimes well past the
+#     interval. 10 minutes is chosen to leave slack under the 15-minute window;
+#     an occasional cold start is still possible.
+#   * GitHub disables scheduled workflows after 60 days without repo activity.
+#   * Render's free tier grants 750 instance-hours per month per account. Kept
+#     awake around the clock a single service uses ~730 of them, so this
+#     effectively spends the whole free allowance on one service.
+# A paid instance (no spin-down) or an external uptime pinger is the sturdier
+# answer; this is the zero-signup one.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: backend-keepalive
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    name: Ping /health
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake the API
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        run: |
+          if [ -z "$API_BASE_URL" ]; then
+            echo "::notice::API_BASE_URL is not set — nothing deployed yet, skipping."
+            exit 0
+          fi
+          # A cold start can take ~50s, so allow a generous timeout and retry
+          # before calling it down: failing on the first slow wake-up would make
+          # this job cry wolf every time the instance had actually spun down.
+          for attempt in 1 2 3; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 90 "$API_BASE_URL/health" || echo 000)
+            if [ "$code" = "200" ]; then
+              echo "Awake (HTTP 200) on attempt $attempt."
+              exit 0
+            fi
+            echo "Attempt $attempt: HTTP $code"
+            if [ "$attempt" -lt 3 ]; then sleep 15; fi
+          done
+          echo "::error::/health did not return 200 after 3 attempts (last: HTTP $code)."
+          exit 1
