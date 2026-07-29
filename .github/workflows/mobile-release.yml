@@ -26,8 +26,40 @@ jobs:
   build-apk:
     name: Build & publish signed APK
     runs-on: ubuntu-latest
+    # app.config.ts resolves `extra` (API base URL + Google client IDs) from the
+    # environment, and that config is baked into the app *twice*: once by
+    # `expo prebuild` and again during Gradle bundling, where expo-constants'
+    # gradle script re-runs `expo config --json` to emit the app.config asset.
+    # Missing values are not an error — they silently fall back to '' and
+    # localhost, producing an APK whose Google Sign-In reports
+    # "Google web client id is not configured". Hence: job-level, not step-level.
+    env:
+      API_BASE_URL: ${{ secrets.API_BASE_URL }}
+      GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+      GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
+      GOOGLE_IOS_URL_SCHEME: ${{ secrets.GOOGLE_IOS_URL_SCHEME }}
     steps:
       - uses: actions/checkout@v4
+
+      # Fail before spending a build on an APK that would ship with an empty
+      # web client id / localhost API URL — both fail only at runtime, on the
+      # user's device, which is the expensive place to find out.
+      - name: Verify release configuration
+        run: |
+          missing=
+          for var in API_BASE_URL GOOGLE_WEB_CLIENT_ID; do
+            [ -n "${!var}" ] || missing="$missing $var"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secret(s):$missing — add them under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          case "$API_BASE_URL" in
+            http://localhost*|http://127.0.0.1*|http://10.0.2.2*)
+              echo "::error::API_BASE_URL is a loopback address ($API_BASE_URL); a released APK cannot reach it."
+              exit 1
+              ;;
+          esac
 
       - uses: actions/setup-node@v4
         with:
@@ -64,6 +96,26 @@ jobs:
 
       - name: Decode signing keystore
         run: echo "${{ secrets.MOBILE_ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
+
+      # Native Google Sign-In matches the installed app against an Android OAuth
+      # client registered with (package name, signing SHA-1). The release
+      # keystore's SHA-1 differs from the local debug one, so it must be added
+      # in Google Cloud Console separately — print it here to make that easy.
+      # Fingerprints are public information; nothing secret is exposed.
+      - name: Print release signing SHA-1
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.MOBILE_ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MOBILE_ANDROID_KEY_ALIAS }}
+        run: |
+          FINGERPRINTS=$(keytool -list -v -keystore "$RUNNER_TEMP/release.keystore" \
+            -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" | grep -E 'SHA1:|SHA256:')
+          {
+            echo '### Release signing fingerprints'
+            echo '```'
+            echo "$FINGERPRINTS"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "$FINGERPRINTS"
 
       - name: Assemble release APK
         working-directory: apps/mobile/android
