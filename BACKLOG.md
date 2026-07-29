@@ -4,6 +4,37 @@ Reverse-chronological log of completed work on AstroCalc. Add an entry here
 whenever a task is finished (merged or ready for review) — what was done,
 and the related issue/PR numbers.
 
+## 2026-07-29
+
+- Release APK shipped unusable Google Sign-In and API config — CI (#121, PR
+  #122). `app.config.ts` resolves `extra` from the environment, but
+  `mobile-release.yml` passed none of those variables, so published APKs
+  carried `googleWebClientId: ''` and `apiBaseUrl: 'http://localhost:4000'`.
+  On device the empty client id failed the native sign-in, `useGoogleAuth`
+  fell back to the auth-session flow, and that path threw on the same empty
+  value — surfacing as "Google web client id is not configured". Worth
+  remembering why the fix is job-level rather than step-level `env:`: the
+  config is evaluated twice per build, by `expo prebuild` and again by
+  expo-constants' `createExpoConfig` Gradle task (marked
+  `upToDateWhen { false }`, so it re-runs every build). Added an up-front
+  verification step — an unset secret or loopback API URL now fails the build
+  instead of a user's phone — and a step printing the release keystore's SHA-1,
+  which the Android OAuth client must be registered with and which differs
+  from the debug fingerprint used locally.
+- Backend deployed to Render — infra (#123, PR #124). Added a `render.yaml`
+  blueprint (Node 20, Frankfurt, free plan, `/health` health check) plus
+  `docs/deployment.md` covering both deploy paths end to end. The backend
+  needed no code changes to be hostable: `createApp(env)` is a clean export,
+  all state is external (Neon + Upstash), and nothing reads from disk relative
+  to the working directory. Secrets with no reason to exist outside Render
+  (JWT/OTP/export/admin) use `generateValue` rather than being pasted from
+  local dev. `PUBLIC_API_URL` is a documented post-deploy step — the value
+  doesn't exist until Render assigns the URL. Also added
+  `backend-keepalive.yml`, pinging `/health` every 10 minutes so the free
+  instance doesn't spin down; documented what that actually costs (~730 of the
+  750 free instance-hours per month) and what it can't promise (GitHub delays
+  scheduled runs, and disables them after 60 days of repo inactivity).
+
 ## 2026-07-27
 
 - App icon, GitHub Releases APK pipeline, and in-app update-check modal —

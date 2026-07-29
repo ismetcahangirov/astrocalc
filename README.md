@@ -153,6 +153,13 @@ npm run lint
 npm run format:check
 ```
 
+## Deployment
+
+The API runs as a Render web service (`render.yaml`); the Android APK is built
+and published to GitHub Releases by CI. Setup, required secrets, and the
+Google Sign-In certificate registration are covered in
+[docs/deployment.md](./docs/deployment.md).
+
 ## Roadmap / Milestones
 
 | Milestone | Scope |

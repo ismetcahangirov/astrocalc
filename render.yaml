@@ -1,0 +1,73 @@
+# Render Blueprint for the AstroCalc API (apps/backend).
+#
+# Apply once via Render Dashboard > Blueprints > New Blueprint Instance,
+# pointed at this repo; afterwards Render redeploys on every push to `main`.
+# See docs/deployment.md for the values to supply and the post-deploy steps.
+#
+# Only the variables needed to boot a correct instance are declared here.
+# Render requires a value for every `sync: false` key at apply time, so the
+# optional integrations (WhatsApp OTP, QStash, R2) are left to the dashboard
+# rather than made into mandatory prompts — see src/config/env.ts for what
+# each one turns on and what the code falls back to without it.
+services:
+  - type: web
+    name: astrocalc-api
+    runtime: node
+    plan: free
+    # Closest Render region to the app's users. The Neon database should sit in
+    # the same region — every request makes several round trips to it.
+    region: frankfurt
+    branch: main
+    # The backend imports @astrocalc/calc-engine by its package `main`
+    # (dist/index.js), so the workspace must be compiled first — an unbuilt
+    # calc-engine fails at require time, not at build time.
+    buildCommand: npm ci && npm run build -w packages/calc-engine && npm run build -w apps/backend
+    startCommand: npm start -w apps/backend
+    # Defined in apps/backend/src/app.ts. Note this does NOT keep a free
+    # instance awake — Render's own checks are not inbound traffic. See
+    # .github/workflows/backend-keepalive.yml.
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: '20'
+      - key: NODE_ENV
+        value: production
+      # PORT is injected by Render; env.ts defaults it to 4000 for local runs.
+
+      # --- Required: env.ts refuses to boot without these ---
+      - key: DATABASE_URL
+        sync: false
+      - key: GOOGLE_CLIENT_IDS
+        sync: false
+
+      # --- Required, generated: no reason for these to exist outside Render ---
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      # Each falls back to a JWT secret with a warning; giving them their own
+      # value keeps a leak of one from widening into the others.
+      - key: ACCOUNT_LINK_TOKEN_SECRET
+        generateValue: true
+      - key: DATA_EXPORT_TOKEN_SECRET
+        generateValue: true
+      - key: OTP_HASH_SECRET
+        generateValue: true
+      # Guards the admin session force-revoke endpoint, which is disabled while
+      # this is unset. Read the generated value from the dashboard when needed.
+      - key: ADMIN_API_TOKEN
+        generateValue: true
+
+      # --- Required in practice: without Redis the API silently falls back to
+      # per-process in-memory stores, so refresh-token revocation stops
+      # surviving restarts and rate limits stop being shared across instances.
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+
+      # Nominatim's usage policy requires a descriptive User-Agent carrying real
+      # contact info; the code's built-in default is a placeholder.
+      - key: NOMINATIM_USER_AGENT
+        sync: false
