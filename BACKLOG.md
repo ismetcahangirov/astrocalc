@@ -6,6 +6,20 @@ and the related issue/PR numbers.
 
 ## 2026-07-29
 
+- Triaged the `npm audit` warning from the Render build log — security (#133).
+  55 vulnerabilities (2 critical, 42 high, 11 moderate), of which exactly **two**
+  reach the backend's production tree; the rest live in dev tooling and the
+  mobile build chain and are never deployed. Both survivors turned out to be
+  unreachable as the code stands, which is the part worth keeping written down:
+  the drizzle-orm SQL injection (CVE-2026-39356) only affects apps passing
+  untrusted input into identifier/alias construction, and the codebase has no
+  `sql.identifier`, no `sql.raw`, and no dynamic column selection — both
+  `orderBy` calls name a static schema column. The uuid advisory behind gaxios
+  needs a caller-supplied `buf` to v3/v5/v6; gaxios calls `v4()` without one.
+  So: nothing urgent, and the audit count is not a measure of exposure. The
+  drizzle-orm upgrade is still tracked in #133, because the exploit path opens
+  the day someone adds user-chosen sorting and nobody will think to check the
+  ORM version in that PR. It is a 0.36 → 0.45 major, so it needs its own pass.
 - Keep-alive handed to UptimeRobot — infra (#131, PR #132). The `*/10` cron
   added in #124 ran **zero** times in its first 90 minutes on the default
   branch; dispatched by hand the same job succeeds, so GitHub simply throttles
