@@ -107,25 +107,30 @@ npm run db:migrate -w apps/backend
 
 ### Free-tier spin-down
 
-A free Render web service stops after 15 minutes without inbound traffic, and
-the next request waits ~50s for it to start again. Render's own health checks
-don't count as traffic.
+A free Render web service stops after 15 minutes without inbound traffic.
+Waking it takes ~50s — measured at 52.4s on the first request after an
+idle period, against ~0.12s once warm — and Render answers **502** for the
+whole of that window rather than holding the connection. Render's own health
+checks don't count as traffic, so something external has to knock.
 
-`.github/workflows/backend-keepalive.yml` pings `/health` every 10 minutes to
-prevent that. Know what it costs and what it can't promise:
+An **UptimeRobot** monitor pings `/health` every 5 minutes, comfortably inside
+the 15-minute window. Being an uptime monitor, it also alerts if the service
+genuinely goes down.
+
+Two things to know:
 
 - The free tier grants **750 instance-hours per month, per account**. Kept awake
   around the clock, one service uses ~730 of them — practically the whole
-  allowance. A second free service would exceed it.
-- GitHub delays scheduled workflows under load, sometimes past the interval, so
-  an occasional cold start still slips through. It is a mitigation, not a
-  guarantee.
-- GitHub disables scheduled workflows after 60 days without repository
-  activity.
+  allowance. A second free service would exceed it. An always-on paid instance
+  removes both the spin-down and this ceiling.
+- A 502 in the monitor's incident log is almost always a cold start caught
+  mid-boot, not a fault — the monitor times out before the instance finishes
+  starting. Recurring 502s while the pings are running mean something else.
 
-An always-on paid instance (removes spin-down outright) or an external uptime
-pinger such as UptimeRobot (more punctual than GitHub's scheduler) are both
-sturdier. This workflow is the version that needs no signup and no card.
+`.github/workflows/backend-wakeup.yml` is a manual dispatch button, not a
+mechanism. It began as a `*/10` cron and GitHub ran it zero times in 90 minutes
+on the default branch; short-interval schedules are heavily throttled, and
+scheduled workflows are also disabled after 60 days of repository inactivity.
 
 ---
 
