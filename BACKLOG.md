@@ -6,6 +6,24 @@ and the related issue/PR numbers.
 
 ## 2026-07-29
 
+- drizzle-orm 0.36.4 → 0.45.2, drizzle-kit 0.28.1 → 0.31.10 — security (#133,
+  PR #135). Closes CVE-2026-39356 (SQL injection via unescaped quotes in the
+  dialect `escapeName()`), which #133 established is unreachable today and is
+  being fixed pre-emptively: the trap arms itself the day someone adds
+  user-chosen sorting. Nine minor releases of changelog, and none of the
+  breaking changes touch this codebase — they land on MySQL `fullJoin`, the
+  `sql-js` `.free()` removal, Gel column prefixes, SingleStore, and the
+  drizzle-zod/valibot/typebox rewrites, none of which are used here. Rather
+  than trust that reading, every query shape the five repositories issue was
+  dumped through `.toSQL()` on both versions and diffed: **byte-identical SQL
+  and params**, all 31 of them. `drizzle-kit generate` reports no schema drift,
+  so the four existing migrations and their v7 snapshots stand as-is. One real
+  behaviour change to know about (0.44): driver errors now arrive wrapped in
+  `DrizzleQueryError`, with the original on `.cause` — harmless here only
+  because nothing catches a db error to inspect its fields, which is worth
+  re-checking the first time someone handles a unique-violation by code.
+  Unplanned bonus: the audit count fell 55 → 11, because drizzle-kit 0.28
+  was what dragged in `@esbuild-kit/esm-loader` and its ancient esbuild.
 - Triaged the `npm audit` warning from the Render build log — security (#133).
   55 vulnerabilities (2 critical, 42 high, 11 moderate), of which exactly **two**
   reach the backend's production tree; the rest live in dev tooling and the
