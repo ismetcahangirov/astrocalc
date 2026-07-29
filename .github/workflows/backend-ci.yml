@@ -35,6 +35,11 @@ jobs:
           node-version: '20'
           cache: 'npm'
       - run: npm ci
+      # The backend imports @astrocalc/calc-engine by its package `types`
+      # (dist/index.d.ts), so on a fresh checkout nothing below resolves until
+      # the workspace is compiled — locally it only ever passes because a stale
+      # dist/ is lying around.
+      - run: npm run build -w packages/calc-engine
       # Tests are excluded from the production build, so this is the only thing
       # that type-checks them.
       - run: npm run typecheck -w apps/backend
