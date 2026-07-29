@@ -59,8 +59,14 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-      # Kept byte-identical to render.yaml's buildCommand.
-      - run: npm ci --include=dev && npm run build -w packages/calc-engine && npm run build -w apps/backend
+      # Deliberately a plain `npm ci`, without render.yaml's `--include=dev`.
+      # A host stores its build command separately from the repo and can keep
+      # running an older one — which is exactly how this broke — so the useful
+      # thing to prove is the weakest case: the build works even when nothing
+      # on the command line asks for dev dependencies. Passing here means any
+      # build command works; testing the flagged form would only prove the
+      # command we already know is correct.
+      - run: npm ci && npm run build -w packages/calc-engine && npm run build -w apps/backend
 
       - name: Assert the build output is production-only
         run: |
