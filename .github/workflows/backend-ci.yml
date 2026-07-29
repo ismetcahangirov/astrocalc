@@ -1,0 +1,73 @@
+name: backend CI
+
+# Nothing type-checked, built, or tested apps/backend on Linux before this, and
+# no job reproduced the deploy environment — so the first Render deploy was the
+# first place the production build had ever run, and it failed there. This runs
+# the same command Render does, under the same NODE_ENV, on every change that
+# could affect it.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/backend/**'
+      - 'packages/calc-engine/**'
+      - 'render.yaml'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/backend-ci.yml'
+  pull_request:
+    paths:
+      - 'apps/backend/**'
+      - 'packages/calc-engine/**'
+      - 'render.yaml'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/backend-ci.yml'
+
+jobs:
+  test:
+    name: Typecheck & test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      # The backend imports @astrocalc/calc-engine by its package `types`
+      # (dist/index.d.ts), so on a fresh checkout nothing below resolves until
+      # the workspace is compiled — locally it only ever passes because a stale
+      # dist/ is lying around.
+      - run: npm run build -w packages/calc-engine
+      # Tests are excluded from the production build, so this is the only thing
+      # that type-checks them.
+      - run: npm run typecheck -w apps/backend
+      - run: npm run test -w apps/backend
+
+  render-build:
+    name: Render build command
+    runs-on: ubuntu-latest
+    env:
+      # Render sets this, and npm reads it as "omit devDependencies" — the exact
+      # condition that broke the first deploy. Setting it here is the point of
+      # the job: without it, this would pass while Render still failed.
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      # Kept byte-identical to render.yaml's buildCommand.
+      - run: npm ci --include=dev && npm run build -w packages/calc-engine && npm run build -w apps/backend
+
+      - name: Assert the build output is production-only
+        run: |
+          if find apps/backend/dist packages/calc-engine/dist -name '*.test.js' | grep -q .; then
+            echo "::error::Test files were compiled into dist/ — check the tsconfig.build.json excludes."
+            find apps/backend/dist packages/calc-engine/dist -name '*.test.js'
+            exit 1
+          fi
+          test -f apps/backend/dist/server.js
+          test -f packages/calc-engine/dist/index.js

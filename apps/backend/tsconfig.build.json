@@ -1,0 +1,6 @@
+// Production build config: the same compiler options, minus the tests.
+// See packages/calc-engine/tsconfig.build.json for why the two configs differ.
+{
+  "extends": "./tsconfig.json",
+  "exclude": ["node_modules", "dist", "src/**/*.test.ts"]
+}

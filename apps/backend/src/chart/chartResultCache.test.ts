@@ -116,7 +116,12 @@ describe('getOrComputeChart', () => {
     await getOrComputeChart(cache, 'user-1', key, compute);
     const cachedDurationMs = performance.now() - cachedStart;
 
-    expect(uncachedDurationMs).toBeGreaterThanOrEqual(expensiveMs);
+    // Guard that the uncached path really did the expensive work, so the
+    // comparison below is meaningful. `setTimeout` may fire a fraction of a
+    // millisecond early depending on the platform's timer granularity — CI has
+    // measured 199.58ms for a 200ms sleep — so this needs a tolerance. The
+    // actual claim being tested is the 10x ratio on the next line.
+    expect(uncachedDurationMs).toBeGreaterThan(expensiveMs * 0.9);
     expect(cachedDurationMs).toBeLessThan(uncachedDurationMs / 10);
   });
 });

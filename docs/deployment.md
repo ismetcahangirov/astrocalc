@@ -67,6 +67,17 @@ boot naming exactly what it fell back to.
 | Async GDPR export       | `QSTASH_TOKEN`, `DATA_EXPORT_WORKER_TOKEN`                 | Export runs inline, no retries   |
 | Export bundle storage   | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_ENDPOINT` | In-memory; bundles do not survive a restart |
 
+### Why the build command says `--include=dev`
+
+`NODE_ENV=production` is set on the service, and npm reads that as "omit
+devDependencies" — which drops `typescript` and `@types/luxon`. Both are needed
+to *build*: luxon's types are used by `src/houses.ts` and `src/timezone.ts`, not
+only by tests. Without the flag the build fails with `TS7016` / `TS2307` before
+anything is deployed.
+
+`.github/workflows/backend-ci.yml` runs this exact command under the same
+`NODE_ENV`, so a break shows up in a pull request rather than on Render.
+
 ### Database migrations
 
 Not run automatically. Migrations are applied deliberately, from a machine with
