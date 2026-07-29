@@ -1,0 +1,11 @@
+// Production build config: the same compiler options, minus the tests.
+//
+// `tsconfig.json` deliberately still covers `*.test.ts` — editors and
+// `npm run typecheck` should type-check tests like any other code. But
+// compiling them into `dist/` ships test code in the published artifact and
+// makes a production build depend on `vitest`'s types, so a deploy that
+// installs only runtime dependencies fails to build at all.
+{
+  "extends": "./tsconfig.json",
+  "exclude": ["node_modules", "dist", "src/**/*.test.ts", "src/__fixtures__"]
+}

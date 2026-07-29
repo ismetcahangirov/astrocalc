@@ -25,7 +25,11 @@ services:
     # The backend imports @astrocalc/calc-engine by its package `main`
     # (dist/index.js), so the workspace must be compiled first — an unbuilt
     # calc-engine fails at require time, not at build time.
-    buildCommand: npm ci && npm run build -w packages/calc-engine && npm run build -w apps/backend
+    # `--include=dev` is load-bearing: NODE_ENV below is production, and npm
+    # reads that as "omit devDependencies" — which drops typescript and
+    # @types/luxon, both of which the build genuinely needs (luxon's types are
+    # used by src/houses.ts and src/timezone.ts, not just by tests).
+    buildCommand: npm ci --include=dev && npm run build -w packages/calc-engine && npm run build -w apps/backend
     startCommand: npm start -w apps/backend
     # Defined in apps/backend/src/app.ts. Note this does NOT keep a free
     # instance awake — Render's own checks are not inbound traffic. See

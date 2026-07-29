@@ -6,6 +6,20 @@ and the related issue/PR numbers.
 
 ## 2026-07-29
 
+- First Render deploy failed to build — infra (#127, PR #128). Two causes, one
+  symptom. `NODE_ENV=production` (set on the service) makes npm omit
+  devDependencies, and the build genuinely needs some: `typescript` itself, and
+  `@types/luxon`, whose types are used by `src/houses.ts` and `src/timezone.ts`
+  rather than only by tests — so `npm ci --include=dev`. Separately, both
+  tsconfigs pulled `*.test.ts` into the compile, which put 30 test files in
+  `calc-engine/dist/` and made a *production* build depend on `vitest`'s types;
+  split out `tsconfig.build.json` in each workspace so `build` excludes tests
+  while `typecheck` and editors still cover them. The deeper problem was that
+  nothing ever built `apps/backend` on Linux and no job reproduced the deploy
+  environment, so Render was the first place the production build had ever run.
+  Added `backend-ci.yml`: typecheck + tests, plus a job running render.yaml's
+  build command verbatim under `NODE_ENV=production` and asserting no
+  `*.test.js` reaches `dist/`.
 - Release APK shipped unusable Google Sign-In and API config — CI (#121, PR
   #122). `app.config.ts` resolves `extra` from the environment, but
   `mobile-release.yml` passed none of those variables, so published APKs
