@@ -4,6 +4,29 @@ Reverse-chronological log of completed work on AstroCalc. Add an entry here
 whenever a task is finished (merged or ready for review) — what was done,
 and the related issue/PR numbers.
 
+## 2026-12-06
+
+- Weekly Redis keep-alive from `/health` — backend (#136). Prod's cached
+  endpoints (natal chart, numerology, matrix, orb config, interpretations)
+  were answering 500 with `getaddrinfo ENOTFOUND`: Upstash had **deleted** the
+  free database after 14 days without a command. Nobody used the app between
+  July and December, and the UptimeRobot monitor that kept Render awake only
+  hits `/health`, which never touched Redis — it protected the server, not the
+  database behind it. A new Upstash database (us-east-1) was created and its
+  URL/token, plus a fresh Neon `DATABASE_URL`, were set on Render by hand;
+  the app's screens load again and Redis is being written. To stop a repeat,
+  `/health` now sends a `PING` at most once a week (`src/redis/keepAlive.ts`),
+  half the deletion window — fire-and-forget, so it never fails or slows the
+  health check (a failed check gets the instance restarted, which would not
+  bring a deleted database back). A GitHub cron was ruled out: scheduled
+  workflows are disabled after 60 days of repo inactivity, which is exactly
+  the situation this guards against. Neon is deliberately not kept warm — its
+  archive is harmless (the first query unarchives it) and a 5-minute query
+  would burn the free compute hours. `docs/deployment.md` also drops the
+  `astrocalc-api.onrender.com` URL, which answers 404 for this project; the
+  live one lives only in the `API_BASE_URL` secret. Verified against the real
+  Upstash database: three `/health` calls sent exactly one `PING`.
+
 ## 2026-07-29
 
 - drizzle-orm 0.36.4 → 0.45.2, drizzle-kit 0.28.1 → 0.31.10 — security (#133,
