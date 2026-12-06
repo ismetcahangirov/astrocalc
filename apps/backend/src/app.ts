@@ -87,6 +87,7 @@ import {
 } from './security/rateLimiter';
 import { createDb } from './db/client';
 import { createRedis } from './redis/client';
+import { createRedisKeepAlive } from './redis/keepAlive';
 import type { RedisClient } from './redis/client';
 import { parseDurationToSeconds } from './config/duration';
 import type { Env } from './config/env';
@@ -151,7 +152,11 @@ export function createApp(env: Env): Express {
   const app = express();
   app.use(express.json());
 
+  // Free Upstash databases are deleted after 14 idle days; the uptime monitor's
+  // knocks on /health double as a weekly PING. See redis/keepAlive.ts.
+  const touchRedis = createRedisKeepAlive(redis, { intervalMs: 7 * 24 * 60 * 60 * 1000 });
   app.get('/health', (_req, res) => {
+    touchRedis();
     res.json({ status: 'ok' });
   });
 
